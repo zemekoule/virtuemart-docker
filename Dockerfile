@@ -50,3 +50,7 @@ RUN echo 'alias ll="ls -la"' >> /etc/bash.bashrc \
   && cp /root/.composer-completion.bash /home/www-data/.composer-completion.bash \
   && echo 'source ~/.composer-completion.bash' >> /home/www-data/.bashrc \
   && chown www-data:www-data /home/www-data/.composer-completion.bash /home/www-data/.bashrc
+
+# HTTPS na 443; certifikát se připojuje z ./certs (viz `make certs`)
+COPY apache-ssl.conf /etc/apache2/sites-available/ssl.conf
+RUN a2enmod ssl && a2ensite ssl

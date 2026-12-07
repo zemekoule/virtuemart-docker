@@ -13,7 +13,7 @@ services:
     depends_on:
       - mysql
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_PORT:-8080}:443"
 
     environment:
       # DB credentials (root/asdf) jsou taky hardcoded v některých skriptech
@@ -38,6 +38,7 @@ services:
       - ./src:/var/www/html
       - ./xdebug.ini:/usr/local/etc/php/conf.d/xdebug.ini
       - ./php.ini:/usr/local/etc/php/conf.d/zz-custom.ini
+      - ./certs:/etc/apache2/certs:ro
 
       # Modul Packeta pro buildění zipu / composer / lint (analogie packetery-dev z ps8-docker)
       - type: bind

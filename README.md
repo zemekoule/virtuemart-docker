@@ -21,7 +21,7 @@ To, na čem je projekt **postavený a otestovaný** (default stack):
 |---|---|---|
 | Joomla | 5 (latest minor z tagu `joomla:5-php8.3-apache`) | `.env` (`JOOMLA_TAG`) |
 | PHP | 8.3 | `.env` (`PHP_VERSION`) |
-| VirtueMart | 4.6.4.11226 (z `install/com_virtuemart.4.6.4.11226_package_or_extract.zip`) | manuální upload — viz [Rychlý start](#rychlý-start) krok 5 |
+| VirtueMart | 4.6.4.11226 (z `install/com_virtuemart.4.6.4.11226_package_or_extract.zip`) | manuální upload — viz [Rychlý start](#rychlý-start) krok 6 |
 | MariaDB | 12 | `docker-compose.yml` |
 | Xdebug | 3.5.x (latest z PECL při buildu) | `Dockerfile` |
 | Apache | 2.4.x (z `joomla:5-php8.3-apache` base image) | base image |
@@ -34,6 +34,7 @@ pro jejich vyzkoušení je v sekci [Změna verzí](#změna-verzí).
 
 - Docker / Docker Desktop
 - macOS nebo Linux (na macOS sjednocujeme UID/GID s hostitelem — typicky `501:20`)
+- [mkcert](https://github.com/FiloSottile/mkcert) pro lokální HTTPS certifikát (viz krok 4)
 
 ## Rychlý start
 
@@ -76,7 +77,27 @@ Edituj `.env` a nastav `ENV_UID` a `ENV_GID` podle hostitele:
 Tím se UID/GID `www-data` v kontejneru sjednotí s tvým user, aby soubory
 v `./src/` a `./modules/` měly správného vlastníka.
 
-### 4. Build image a start stacku
+### 4. Certifikát pro HTTPS
+
+Web běží jen přes HTTPS (blíž produkci). Certifikát pro `localhost` vyrobí
+[mkcert](https://github.com/FiloSottile/mkcert) a podepíše ho lokální certifikační
+autoritou, které pak prohlížeč věří (bez varování). Jednorázově na stroji:
+
+```bash
+brew install mkcert      # macOS; Linux: balíček mkcert, Windows: choco/scoop/winget
+mkcert -install          # přidá lokální CA mezi důvěryhodné (může chtít heslo)
+```
+
+Pak v rootu repa:
+
+```bash
+make certs               # → certs/localhost.pem + certs/localhost-key.pem (gitignored)
+```
+
+Bez certifikátu `up.sh` skončí s chybou. Na Windows přes WSL spusť `mkcert -install`
+na straně **Windows** (kvůli prohlížeči) a soubory certifikátu nakopíruj do `certs/`.
+
+### 5. Build image a start stacku
 
 ```bash
 ./scripts/up.sh
@@ -86,14 +107,14 @@ První build trvá pár minut (build PHP + Xdebug + SOAP). Při dalších `up.sh
 už cache image použije.
 
 Joomla auto-installer proběhne při prvním HTTP requestu — počkej ~30 sekund
-a otevři **http://localhost:8080** nebo **http://localhost:8080/administrator**.
+a otevři **https://localhost:8080** nebo **https://localhost:8080/administrator**.
 
 Co teď běží:
 
 | Služba | URL / port | Login |
 |---|---|---|
-| Joomla frontend | http://localhost:8080 (`WEB_PORT`) | — |
-| Joomla admin | http://localhost:8080/administrator (`WEB_PORT`) | `admin` / `adminadmin1234` |
+| Joomla frontend | https://localhost:8080 (`WEB_PORT`) | — |
+| Joomla admin | https://localhost:8080/administrator (`WEB_PORT`) | `admin` / `adminadmin1234` |
 | Adminer (DB UI) | http://localhost:8081 (`ADMINER_PORT`) | server `dev_db`, user `root`, heslo `asdf` |
 | Mailpit (mail catcher) | http://localhost:8025 | — |
 | MariaDB (přímo z hosta) | `localhost:3308` (`DB_PORT`) | `root` / `asdf` |
@@ -108,9 +129,9 @@ Co teď běží:
 > Refactor "credentials z `.env`" je v `.notes/FOLLOWUPS.md` #3 —
 > dokud nebude hotový, změna v jednom místě rozbije ostatní.
 
-### 5. Nainstalovat VirtueMart
+### 6. Nainstalovat VirtueMart
 
-> **Proč ručně, a ne skriptem jako modul (krok 10)?** VM má vlastní AIO
+> **Proč ručně, a ne skriptem jako modul (krok 11)?** VM má vlastní AIO
 > instalátor s post-install UI workflow (welcome screen + šedý odkaz
 > *Install Sample Data*), který by se přes Joomla CLI dal automatizovat,
 > ale na první instalaci jednou za `reset-env.sh` se to nevyplatí —
@@ -124,7 +145,7 @@ Do dropzóny přetáhni `install/com_virtuemart.4.6.4.11226_package_or_extract.z
 > **Nezavírej zatím** VM AIO welcome screen a **neklikej** na "Install Sample Data" —
 > nejdřív další krok.
 
-### 6. Spustit `configure-vm-after-install.sh`
+### 7. Spustit `configure-vm-after-install.sh`
 
 ```bash
 ./scripts/configure-vm-after-install.sh
@@ -135,14 +156,14 @@ sample importer padá v PHP 8+) a vytvoří + nastaví VM Safe Path (bez něj VM
 hází warningy na každé admin stránce). Detaily v
 [dokumentaci skriptu](#scriptsconfigure-vm-after-installsh).
 
-### 7. Naimportovat VM sample data
+### 8. Naimportovat VM sample data
 
 Vrať se na záložku s VM AIO welcome screenem (Joomla admin → *Extensions: Install*)
 a klikni na šedý inline odkaz **"Install Sample Data"** v sekci
 *"Installing VirtueMart Plugins and Modules"*. Po importu přistaneš na stránce
 *Updating & Data migration* s green hláškou `Sample data installed!!`.
 
-### 8. Nastavit SMTP a debug mode
+### 9. Nastavit SMTP a debug mode
 
 ```bash
 ./scripts/configure-joomla-mail.sh    # mail přes Mailpit (:8025)
@@ -157,7 +178,7 @@ Ověř, že mail pipeline funguje:
 
 Zpráva se objeví v Mailpitu na http://localhost:8025.
 
-### 9. Udělat baseline DB snapshot
+### 10. Udělat baseline DB snapshot
 
 ```bash
 ./scripts/db-snapshot.sh clean-joomla-vm
@@ -167,7 +188,7 @@ Dump skončí v `./db-snapshots/clean-joomla-vm.sql`. Z toho stavu se kdykoli
 vrátíš přes `./scripts/db-restore.sh clean-joomla-vm` (bez nového VM install
 workflow).
 
-### 10. Nainstalovat modul Packeta
+### 11. Nainstalovat modul Packeta
 
 ```bash
 ./scripts/install-module.sh
@@ -388,7 +409,7 @@ stejný pattern jako `configure-joomla-mail.sh`).
 
 ### `scripts/configure-vm-after-install.sh`
 
-Po nahrání VirtueMart zipu (krok 5 v [Rychlém startu](#rychlý-start))
+Po nahrání VirtueMart zipu (krok 6 v [Rychlém startu](#rychlý-start))
 spustit **před kliknutím na "Install Sample Data"** na VM welcome screen.
 Skript udělá dvě věci, které VM defaultně nezařídí sám:
 
@@ -525,7 +546,7 @@ experimentech s vlastními daty), je ve *VM Configuration* potřeba zapnout
 volbu **Enable database Update tools**; pak se v *Tools & Migration* zobrazí
 *Reset all Virtuemart tables and do a fresh install with sample data*. Pro
 běžný clean install workflow ale stačí `db-restore.sh` s baseline
-snapshotem (krok 9 z [Rychlého startu](#rychlý-start)).
+snapshotem (krok 10 z [Rychlého startu](#rychlý-start)).
 
 ## PhpStorm setup
 
@@ -576,8 +597,8 @@ pro **Settings → PHP → Composer** i pro Run/Debug konfigurace.
 
 - Name: **`virtuemart.local`** — **musí** souhlasit s `PHP_IDE_CONFIG: "serverName=virtuemart.local"`
   v `docker-compose.yml`, jinak Xdebug nepoužije správný mapping.
-- Host: `localhost`, Port: **`8080`**, případně hodnota `WEB_PORT` z `.env` (ne 80 —
-  Apache v kontejneru poslouchá na 80, ven se mapuje na `8080:80`), Debugger: Xdebug
+- Host: `localhost`, Port: **`8080`**, případně hodnota `WEB_PORT` z `.env` (ne 443 —
+  Apache v kontejneru poslouchá na 443, ven se mapuje na `8080:443`), Debugger: Xdebug
 - Use path mappings: **✓**
 
 Path mappings:
