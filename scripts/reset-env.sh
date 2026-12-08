@@ -84,7 +84,7 @@ Hotovo. Prostředí je čisté. Další krok:
   ./scripts/up.sh
 
 Po startu projdi workflow z README (sekce 'VirtueMart — workflow čisté instalace'):
-  1. https://localhost:8080/administrator   (admin / adminadmin1234)
+  1. https://localhost:8090/administrator   (admin / adminadmin1234)
   2. Sidebar System -> System Dashboard -> sekce Install -> Extensions
      -> tab Upload Package File -> drag install/com_virtuemart*.zip do dropzóny
   3. ./scripts/configure-vm-after-install.sh   (enabluje weight_countries plugin)

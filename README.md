@@ -107,17 +107,17 @@ První build trvá pár minut (build PHP + Xdebug + SOAP). Při dalších `up.sh
 už cache image použije.
 
 Joomla auto-installer proběhne při prvním HTTP requestu — počkej ~30 sekund
-a otevři **https://localhost:8080** nebo **https://localhost:8080/administrator**.
+a otevři **https://localhost:8090** nebo **https://localhost:8090/administrator**.
 
 Co teď běží:
 
 | Služba | URL / port | Login |
 |---|---|---|
-| Joomla frontend | https://localhost:8080 (`WEB_PORT`) | — |
-| Joomla admin | https://localhost:8080/administrator (`WEB_PORT`) | `admin` / `adminadmin1234` |
-| Adminer (DB UI) | http://localhost:8081 (`ADMINER_PORT`) | server `dev_db`, user `root`, heslo `asdf` |
+| Joomla frontend | https://localhost:8090 (`WEB_PORT`) | — |
+| Joomla admin | https://localhost:8090/administrator (`WEB_PORT`) | `admin` / `adminadmin1234` |
+| Adminer (DB UI) | http://localhost:8091 (`ADMINER_PORT`) | server `dev_db`, user `root`, heslo `asdf` |
 | Mailpit (mail catcher) | http://localhost:8025 | — |
-| MariaDB (přímo z hosta) | `localhost:3308` (`DB_PORT`) | `root` / `asdf` |
+| MariaDB (přímo z hosta) | `localhost:3310` (`DB_PORT`) | `root` / `asdf` |
 
 > **Porty drží na některých strojích jiný projekt** — pak stack nenaskočí
 > (`port is already allocated`). Nastav v `.env` jiný `WEB_PORT`, `ADMINER_PORT`
@@ -597,8 +597,8 @@ pro **Settings → PHP → Composer** i pro Run/Debug konfigurace.
 
 - Name: **`virtuemart.local`** — **musí** souhlasit s `PHP_IDE_CONFIG: "serverName=virtuemart.local"`
   v `docker-compose.yml`, jinak Xdebug nepoužije správný mapping.
-- Host: `localhost`, Port: **`8080`**, případně hodnota `WEB_PORT` z `.env` (ne 443 —
-  Apache v kontejneru poslouchá na 443, ven se mapuje na `8080:443`), Debugger: Xdebug
+- Host: `localhost`, Port: **`8090`**, případně hodnota `WEB_PORT` z `.env` (ne 443 —
+  Apache v kontejneru poslouchá na 443, ven se mapuje na `8090:443`), Debugger: Xdebug
 - Use path mappings: **✓**
 
 Path mappings:
