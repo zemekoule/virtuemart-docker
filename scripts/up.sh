@@ -9,4 +9,9 @@ if [ ! -f .env ]; then
   cp .env.example .env
 fi
 
+if [ ! -f certs/localhost.pem ] || [ ! -f certs/localhost-key.pem ]; then
+  echo "Chybí HTTPS certifikát v ./certs/. Vytvoř ho přes 'make certs' (návod v README, sekce Certifikát pro HTTPS)."
+  exit 1
+fi
+
 docker compose up -d
