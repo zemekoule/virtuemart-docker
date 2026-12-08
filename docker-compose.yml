@@ -13,7 +13,7 @@ services:
     depends_on:
       - mysql
     ports:
-      - "${WEB_PORT:-8080}:443"
+      - "${WEB_PORT:-8090}:443"
 
     environment:
       # DB credentials (root/asdf) jsou taky hardcoded v některých skriptech
@@ -89,7 +89,7 @@ services:
     volumes:
       - ./db:/var/lib/mysql
     ports:
-      - "${DB_PORT:-3308}:3306"
+      - "${DB_PORT:-3310}:3306"
     networks:
       vm_network:
         # Nainstalovaná Joomla má v configuration.php host `dev_db`, takže jméno
@@ -101,7 +101,7 @@ services:
     image: adminer
     restart: unless-stopped
     ports:
-      - "${ADMINER_PORT:-8081}:8080"
+      - "${ADMINER_PORT:-8091}:8080"
     networks:
       - vm_network
 
