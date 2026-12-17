@@ -1,0 +1,29 @@
+# Sdílený template Joomla služby — instance (compose.<instance>.yml) ho rozšiřují přes `extends`.
+# NESPOUŠTÍ se samostatně. Per instance se doplní: verze v build args, JOOMLA_DB_NAME,
+# ./src/<instance> mount, Traefik labely.
+services:
+  joomla-template:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ARG_UID: ${ENV_UID:-1000}
+        ARG_GID: ${ENV_GID:-1000}
+    restart: unless-stopped
+    environment:
+      # DB credentials (root/asdf) jsou taky hardcoded v některých skriptech
+      # (db-snapshot, db-restore, reinstall-module, configure-vm-after-install).
+      # Dokud je skripty neberou z .env, ZMĚNA HESLA TADY ROZBIJE TY SKRIPTY.
+      JOOMLA_DB_HOST: vm_db
+      JOOMLA_DB_USER: root
+      JOOMLA_DB_PASSWORD: asdf
+      JOOMLA_SITE_NAME: ${JOOMLA_SITE_NAME:-VirtueMart Dev}
+      JOOMLA_ADMIN_USER: ${JOOMLA_ADMIN_USER:-Admin}
+      JOOMLA_ADMIN_USERNAME: ${JOOMLA_ADMIN_USERNAME:-admin}
+      # Joomla image vyžaduje heslo *delší* než 12 znaků, jinak auto-install spadne.
+      JOOMLA_ADMIN_PASSWORD: ${JOOMLA_ADMIN_PASSWORD:-adminadmin1234}
+      JOOMLA_ADMIN_EMAIL: ${JOOMLA_ADMIN_EMAIL:-admin@example.com}
+    volumes:
+      - ./xdebug.ini:/usr/local/etc/php/conf.d/xdebug.ini
+      - ./php.ini:/usr/local/etc/php/conf.d/zz-custom.ini
+      - ./apache-vhost.conf:/etc/apache2/sites-available/000-default.conf:ro

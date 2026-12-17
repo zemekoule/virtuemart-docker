@@ -1,8 +1,7 @@
 #!/bin/bash
-# Interaktivní bash v `joomla` kontejneru pod uživatelem www-data
+# Interaktivní bash v kontejneru instance pod uživatelem www-data
 # (UID/GID sjednocené s hostem podle ENV_UID/ENV_GID v .env).
-set -e
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
 
-cd "$(dirname "$0")/.."
-
-docker compose exec -u www-data joomla bash
+docker exec -it -u www-data "$CONTAINER" bash

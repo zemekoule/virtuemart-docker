@@ -3,8 +3,9 @@
 /.env
 /src/
 /db/
-/mailpit/
+# Pozůstatky single-verze stacku (cert s privátním klíčem, zachycené maily)
 /certs/
+/mailpit/
 /db-snapshots/
 /modules/
 /packeta.zip
@@ -17,4 +18,4 @@
 
 # Instalační balíčky: v repu jen zip VirtueMartu, ostatní (OPC apod.) jsou lokální
 /install/*
-!/install/com_virtuemart.*.zip
+!/install/com_virtuemart.4.*.zip

@@ -1,10 +1,7 @@
 #!/bin/bash
-# Restartuje všechny služby stacku. Užitečné po změnách v php.ini / xdebug.ini.
-# Pokud potřebuješ jen jednu službu: `./scripts/restart.sh joomla`.
-# Po změně docker-compose.yml (např. odkomentování bind-mountu) restart NESTAČÍ —
-# použij `./scripts/up.sh`, který kontejner recreate-ne.
-set -e
+# Restartuje kontejner instance. Užitečné po změnách v php.ini / xdebug.ini.
+# Po změně compose.*.yml restart NESTAČÍ — použij ./scripts/up.sh, který kontejner recreate-ne.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
 
-cd "$(dirname "$0")/.."
-
-docker compose restart "$@"
+compose_instance restart

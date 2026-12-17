@@ -1,7 +1,6 @@
 #!/bin/bash
-# Interaktivní bash v `joomla` kontejneru pod rootem (apt-get, pecl, atd.).
-set -e
+# Interaktivní bash v kontejneru instance pod rootem (apt-get, pecl, atd.).
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
 
-cd "$(dirname "$0")/.."
-
-docker compose exec joomla bash
+docker exec -it "$CONTAINER" bash

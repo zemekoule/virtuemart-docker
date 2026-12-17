@@ -6,16 +6,12 @@
 # "src/ neupravujeme rukou". Idempotentní.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-
-if ! docker compose ps --services --status running | grep -qx joomla; then
-  echo "Joomla kontejner neběží — spusť napřed ./scripts/up.sh"
-  exit 1
-fi
+source "$(dirname "$0")/lib.sh"
+require_running "$CONTAINER"
 
 echo "Patchuji /var/www/html/configuration.php (debug + error_reporting)..."
 
-docker compose exec -T -u www-data joomla php <<'PHP'
+docker exec -i -u www-data "$CONTAINER" php <<'PHP'
 <?php
 $path = '/var/www/html/configuration.php';
 $src = file_get_contents($path);

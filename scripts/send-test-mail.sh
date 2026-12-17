@@ -6,19 +6,15 @@
 #
 # Skript naloaduje Joomla framework (modelováno podle cli/joomla.php) a zavolá
 # Factory::getMailer()->Send() s test obsahem. Pokud SMTP funguje, zpráva
-# dorazí do Mailpitu (http://localhost:8025).
+# dorazí do Mailpitu (http://mailpit.localhost).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-
-if ! docker compose ps --services --status running | grep -qx joomla; then
-  echo "Joomla kontejner neběží — spusť napřed ./scripts/up.sh"
-  exit 1
-fi
+source "$(dirname "$0")/lib.sh"
+require_running "$CONTAINER"
 
 echo "Posílám test mail přes Joomla mailer..."
 
-docker compose exec -T -u www-data joomla php <<'PHP'
+docker exec -i -u www-data "$CONTAINER" php <<'PHP'
 <?php
 const _JEXEC = 1;
 require_once '/var/www/html/administrator/includes/defines.php';
@@ -58,5 +54,5 @@ PHP
 cat <<EOF
 
 Otevři Mailpit a měla by tam být nová zpráva:
-  http://localhost:8025
+  http://mailpit.localhost
 EOF

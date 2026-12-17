@@ -1,0 +1,34 @@
+# Instance j6 = Joomla 6 + PHP 8.4, zatím bez modulu Packeta.
+services:
+  joomla:
+    extends:
+      file: compose.base-joomla.yml
+      service: joomla-template
+    container_name: vm_j6
+    build:
+      args:
+        JOOMLA_TAG: "6"
+        PHP_VERSION: "8.4"
+    environment:
+      JOOMLA_DB_NAME: joomla_j6
+      PHP_IDE_CONFIG: "serverName=j6.local"
+    volumes:
+      - ./src/j6:/var/www/html
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dev_shared"
+      - "traefik.http.routers.vm-j6.rule=Host(`j6.localhost`)"
+      - "traefik.http.routers.vm-j6.entryPoints=web"
+      - "traefik.http.routers.vm-j6.middlewares=vm-j6-https"
+      - "traefik.http.middlewares.vm-j6-https.redirectscheme.scheme=https"
+      - "traefik.http.routers.vm-j6-https.rule=Host(`j6.localhost`)"
+      - "traefik.http.routers.vm-j6-https.entryPoints=websecure"
+      - "traefik.http.routers.vm-j6-https.tls=true"
+      - "traefik.http.services.vm-j6.loadbalancer.server.port=80"
+    networks: [vm_network, dev_shared]
+
+networks:
+  vm_network:
+    external: true
+  dev_shared:
+    external: true
