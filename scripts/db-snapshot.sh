@@ -1,28 +1,33 @@
 #!/bin/bash
-# Vytvoří dump databáze 'joomla' z běžícího kontejneru `mysql` do ./db-snapshots/<name>.sql
+# Vytvoří dump databáze instance z běžícího kontejneru vm_db do ./db-snapshots/<instance>/<name>.sql
 # Dump obsahuje CREATE DATABASE i USE (díky --databases), takže db-restore.sh stačí
 # jen dropnout starou DB a obsah importovat.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+source "$(dirname "$0")/lib.sh"
 
 NAME="${1:-}"
 if [ -z "$NAME" ]; then
   echo "Usage: ./scripts/db-snapshot.sh <name>"
   echo
-  echo "Vytvoří dump databáze 'joomla' do ./db-snapshots/<name>.sql"
-  if [ -d ./db-snapshots ] && compgen -G "./db-snapshots/*.sql" >/dev/null; then
+  echo "Vytvoří dump databáze '$DB_NAME' (instance $J) do ./db-snapshots/$J/<name>.sql"
+  if compgen -G "./db-snapshots/$J/*.sql" >/dev/null; then
     echo
     echo "Existující snapshoty:"
-    for f in ./db-snapshots/*.sql; do
+    for f in ./db-snapshots/"$J"/*.sql; do
       printf "  %-30s %s\n" "$(basename "$f" .sql)" "$(du -h "$f" | cut -f1)"
     done
   fi
   exit 1
 fi
 
-mkdir -p ./db-snapshots
-OUT="./db-snapshots/${NAME}.sql"
+if [[ "$NAME" == */* ]]; then
+  echo "Název snapshotu nesmí obsahovat '/'."
+  exit 1
+fi
+
+mkdir -p "./db-snapshots/$J"
+OUT="./db-snapshots/$J/${NAME}.sql"
 
 if [ -f "$OUT" ]; then
   read -r -p "Soubor ${OUT} už existuje — přepsat? [y/N] " ans
@@ -33,12 +38,12 @@ if [ -f "$OUT" ]; then
 fi
 
 TMP="${OUT}.tmp"
-echo "Dumpuju 'joomla' do ${OUT}..."
-docker compose exec -T mysql mariadb-dump \
+echo "Dumpuju '$DB_NAME' do ${OUT}..."
+docker exec "$DB_CONTAINER" mariadb-dump \
   -uroot -pasdf \
   --single-transaction \
   --routines --triggers --events \
-  --databases joomla \
+  --databases "$DB_NAME" \
   > "$TMP"
 mv "$TMP" "$OUT"
 

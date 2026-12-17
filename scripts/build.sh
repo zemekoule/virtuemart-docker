@@ -1,8 +1,7 @@
 #!/bin/bash
-# Re-buildne image podle Dockerfile. Užitečné po změnách v Dockerfile.
+# Re-buildne image instance podle Dockerfile. Užitečné po změnách v Dockerfile.
 # Argumenty se propustí dál (např. `--no-cache`, `--pull`).
-set -e
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
 
-cd "$(dirname "$0")/.."
-
-docker compose build "$@"
+compose_instance build "$@"

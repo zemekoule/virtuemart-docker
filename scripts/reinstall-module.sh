@@ -12,15 +12,12 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(dirname "$0")"
-cd "${SCRIPT_DIR}/.."
+source "${SCRIPT_DIR}/lib.sh"
 
-# Joomla DB prefix — viz src/configuration.php ($dbprefix). Pro náš joomla image default je joom_.
+# Joomla DB prefix — viz src/<instance>/configuration.php ($dbprefix). Pro náš joomla image default je joom_.
 PREFIX="joom_"
 
-if ! docker compose ps --services --status running | grep -qx joomla; then
-  echo "Joomla kontejner neběží — spusť napřed ./scripts/up.sh"
-  exit 1
-fi
+require_running "$CONTAINER"
 
 cat <<EOF
 Pozor: tohle je destruktivní operace. Smaže se:
@@ -40,7 +37,7 @@ case "$ans" in
 esac
 
 echo "Čistím DB stopy modulu..."
-docker compose exec -T mysql mariadb -uroot -pasdf joomla <<SQL
+docker exec -i "$DB_CONTAINER" mariadb -uroot -pasdf "$DB_NAME" <<SQL
 DELETE FROM \`${PREFIX}extensions\` WHERE folder='vmshipment' AND element='zasilkovna';
 DROP TABLE IF EXISTS \`${PREFIX}virtuemart_shipment_plg_zasilkovna\`;
 DROP TABLE IF EXISTS \`${PREFIX}virtuemart_zasilkovna_carriers\`;

@@ -1,44 +1,63 @@
 # Packeta — Docker dev prostředí pro VirtueMart
 
 Lokální vývojové prostředí v Dockeru pro modul **Packeta** (plugin `vmshipment/zasilkovna`)
-do VirtueMart na Joomle. Stack: Joomla + Apache + PHP + Xdebug + MariaDB +
-Adminer + Mailpit.
+do VirtueMart na Joomle. Stack umí víc **instancí** vedle sebe, každou s jinou verzí Joomly
+(Joomla + Apache + PHP + Xdebug), nad společnou MariaDB. Traefik, Adminer a Mailpit jsou
+sdílené se sousedními dev stacky (ps-docker, wp-docker).
 
 ## Pro koho je tento README
 
 - **Vývojář, který sem přichází poprvé** — projdi shora dolů sekce
-  [Verze](#verze), [Předpoklady](#předpoklady), [Rychlý start](#rychlý-start).
+  [Instance](#instance), [Předpoklady](#předpoklady), [Rychlý start](#rychlý-start).
   Skončíš s funkčním dev prostředím, na kterém můžeš začít pracovat na modulu.
 - **Vývojář, který už projekt zná a hledá referenci** — přeskoč rovnou na
   [Skripty](#skripty), [Reset VM tabulek pro re-install](#reset-vm-tabulek-pro-re-install),
   nebo [PhpStorm setup](#phpstorm-setup).
 
-## Verze
+## Instance
 
-To, na čem je projekt **postavený a otestovaný** (default stack):
+| Instance | Joomla | PHP | VirtueMart | Adresa | Databáze | Modul Packeta |
+|---|---|---|---|---|---|---|
+| `j5` | 5 (`joomla:5-php8.3-apache`) | 8.3 | 4 — zip `install/com_virtuemart.4.*.zip` (verze je v názvu) | https://j5.localhost | `joomla` | ano (bind mounty) |
+| `j6` | 6 (`joomla:6-php8.4-apache`) | 8.4 | 5 RC — stáhni z [dev.virtuemart.net](https://dev.virtuemart.net) | https://j6.localhost | `joomla_j6` | ne |
 
-| Komponenta | Verze | Kde se konfiguruje |
+Instance je soubor `compose.<instance>.yml` (sdílený základ v `compose.base-joomla.yml`).
+Skripty i `make` pracují s instancí z proměnné `J`, bez ní s `DEFAULT_J` z `.env`:
+
+```bash
+make up              # výchozí instance (DEFAULT_J, typicky j5)
+make up J=j6         # jiná instance
+J=j6 ./scripts/php-www-data.sh -v
+```
+
+Kód Joomly instance je v `src/<instance>/`, DB snapshoty v `db-snapshots/<instance>/`.
+
+Společné služby:
+
+| Služba | Kde | Kdo ji spouští |
 |---|---|---|
-| Joomla | 5 (latest minor z tagu `joomla:5-php8.3-apache`) | `.env` (`JOOMLA_TAG`) |
-| PHP | 8.3 | `.env` (`PHP_VERSION`) |
-| VirtueMart | podle zipu `install/com_virtuemart.*.zip` (verze je v názvu souboru) | manuální upload — viz [Rychlý start](#rychlý-start) krok 6 |
-| MariaDB | 12 | `docker-compose.yml` |
-| Xdebug | 3.5.x (latest z PECL při buildu) | `Dockerfile` |
-| Apache | 2.4.x (z `joomla:5-php8.3-apache` base image) | base image |
+| MariaDB 12 (`vm_db`) | `localhost:3310` z hosta (`DB_PORT`), `root` / `asdf` | `docker-compose.yml` tohoto repa |
+| Traefik (HTTPS na 80/443) | — | `compose-shared.yml`, projekt `devshared` |
+| Adminer | http://adminer.localhost — server `vm_db`, user `root`, heslo `asdf` | `devshared` |
+| Mailpit | http://mailpit.localhost | `devshared` |
 
-Modul samotný cílí kompatibilitu **Joomla 4 + 5, VirtueMart 4, PHP 8.1 – 8.5**,
-ale ostatní kombinace nejsou v tomto repo defaultně otestované. Postup
-pro jejich vyzkoušení je v sekci [Změna verzí](#změna-verzí).
+`compose-shared.yml` je záměrně identický s ps-docker a wp-docker — kterýkoli stack ho nahodí
+(`make up`), druhé spuštění nic nedělá. Při změně ho uprav ve všech repech.
+
+Modul samotný cílí kompatibilitu **Joomla 4 + 5, VirtueMart 4, PHP 8.1 – 8.5**.
+Jak přidat další instanci, je v sekci [Přidání instance](#přidání-instance).
 
 ## Předpoklady
 
 - Docker / Docker Desktop
 - macOS nebo Linux (na macOS sjednocujeme UID/GID s hostitelem — typicky `501:20`)
 - [mkcert](https://github.com/FiloSottile/mkcert) pro lokální HTTPS certifikát (viz krok 4)
+- volné porty 80 a 443 (drží je sdílený Traefik)
 
 ## Rychlý start
 
-Předpokládá Docker, git a ssh klíč nastavený pro GitHub. Sekvence od nuly:
+Předpokládá Docker, git a ssh klíč nastavený pro GitHub. Sekvence od nuly pro instanci `j5`;
+u jiné instance přidej k příkazům `J=<instance>`.
 
 ### 1. Naklonovat tento repo
 
@@ -79,9 +98,9 @@ v `./src/` a `./modules/` měly správného vlastníka.
 
 ### 4. Certifikát pro HTTPS
 
-Web běží jen přes HTTPS (blíž produkci). Certifikát pro `localhost` vyrobí
-[mkcert](https://github.com/FiloSottile/mkcert) a podepíše ho lokální certifikační
-autoritou, které pak prohlížeč věří (bez varování). Jednorázově na stroji:
+Web běží jen přes HTTPS (blíž produkci). TLS ukončuje sdílený Traefik, certifikát pro
+`<instance>.localhost` vyrobí [mkcert](https://github.com/FiloSottile/mkcert) a podepíše ho
+lokální certifikační autoritou, které pak prohlížeč věří. Jednorázově na stroji:
 
 ```bash
 brew install mkcert      # macOS; Linux: balíček mkcert, Windows: choco/scoop/winget
@@ -91,40 +110,23 @@ mkcert -install          # přidá lokální CA mezi důvěryhodné (může cht�
 Pak v rootu repa:
 
 ```bash
-make certs               # → certs/localhost.pem + certs/localhost-key.pem (gitignored)
+make certs               # → ~/.dev-certs/virtuemart-docker.pem pro všechny instance
 ```
 
-Bez certifikátu `up.sh` skončí s chybou. Na Windows přes WSL spusť `mkcert -install`
-na straně **Windows** (kvůli prohlížeči) a soubory certifikátu nakopíruj do `certs/`.
+Po přidání nové instance spusť `make certs` znovu. Bez certifikátu `up.sh` skončí s chybou.
 
-### 5. Build image a start stacku
+### 5. Build image a start instance
 
 ```bash
-./scripts/up.sh
+make up                  # nebo ./scripts/up.sh
 ```
 
-První build trvá pár minut (build PHP + Xdebug + SOAP). Při dalších `up.sh`
-už cache image použije.
-
-Joomla auto-installer proběhne při prvním HTTP requestu — počkej ~30 sekund
-a otevři **https://localhost:8090** nebo **https://localhost:8090/administrator**.
-
-Co teď běží:
-
-| Služba | URL / port | Login |
-|---|---|---|
-| Joomla frontend | https://localhost:8090 (`WEB_PORT`) | — |
-| Joomla admin | https://localhost:8090/administrator (`WEB_PORT`) | `admin` / `adminadmin1234` |
-| Adminer (DB UI) | http://localhost:8091 (`ADMINER_PORT`) | server `dev_db`, user `root`, heslo `asdf` |
-| Mailpit (mail catcher) | http://localhost:8025 | — |
-| MariaDB (přímo z hosta) | `localhost:3310` (`DB_PORT`) | `root` / `asdf` |
-
-> **Porty drží na některých strojích jiný projekt** — pak stack nenaskočí
-> (`port is already allocated`). Nastav v `.env` jiný `WEB_PORT`, `ADMINER_PORT`
-> nebo `DB_PORT` a používej ty; uvnitř sítě se nic nemění (databáze zůstává `dev_db`).
+Nahodí sdílené služby, MariaDB a instanci. První build trvá pár minut (build PHP + Xdebug
++ SOAP). Joomla auto-installer proběhne při prvním startu (průběh: `make logs`), pak otevři
+**https://j5.localhost/administrator** (`admin` / `adminadmin1234`).
 
 > **DB credentials `root` / `asdf` zatím neměň.** Hodnoty jsou hardcoded
-> v `docker-compose.yml` i v několika skriptech (`db-snapshot.sh`,
+> v `docker-compose.yml`, `compose.base-joomla.yml` i v několika skriptech (`db-snapshot.sh`,
 > `db-restore.sh`, `reinstall-module.sh`, `configure-vm-after-install.sh`).
 > Dokud skripty nebudou brát credentials z `.env`, změna v jednom místě
 > rozbije ostatní.
@@ -133,14 +135,19 @@ Co teď běží:
 
 > **Proč ručně, a ne skriptem jako modul (krok 11)?** VM má vlastní AIO
 > instalátor s post-install UI workflow (welcome screen + šedý odkaz
-> *Install Sample Data*), který by se přes Joomla CLI dal automatizovat,
-> ale na první instalaci jednou za `reset-env.sh` se to nevyplatí —
+> *Install Sample Data*) a Joomla CLI ho nedokončí (instalátor VM přesměrovává).
+> Na první instalaci jednou za `reset-env.sh` se automatizace nevyplatí —
 > dál už si stav držíme přes [`db-snapshot.sh`](#scriptsdb-snapshotsh-name).
 > Modul Packeta naopak instalujeme/reinstalujeme často během vývoje,
 > proto má vlastní [`install-module.sh`](#scriptsinstall-modulesh).
 
 V adminu klikni: **Sidebar System → System Dashboard → sekce Install → Extensions → tab Upload Package File**.
-Do dropzóny přetáhni `install/com_virtuemart.*.zip`.
+Do dropzóny přetáhni zip VirtueMartu pro danou instanci (viz [Instance](#instance)).
+
+> **VirtueMart 5 RC (j6):** instalace balíčku skončí po komponentě a přesměruje na
+> *Updating & Data migration*. Rozšíření a šablony z balíčku (`*_ext_aio.zip`,
+> `vmadmin_*.zip`, `vmbasic.zip`) se nedoinstalují — rozbal je ze zipu a nahraj stejným
+> formulářem zvlášť.
 
 > **Nezavírej zatím** VM AIO welcome screen a **neklikej** na "Install Sample Data" —
 > nejdřív další krok.
@@ -148,7 +155,7 @@ Do dropzóny přetáhni `install/com_virtuemart.*.zip`.
 ### 7. Spustit `configure-vm-after-install.sh`
 
 ```bash
-./scripts/configure-vm-after-install.sh
+make configure-vm        # nebo ./scripts/configure-vm-after-install.sh
 ```
 
 Skript přes SQL/mkdir enabluje shipment plugin `weight_countries` (bez něj
@@ -166,32 +173,34 @@ a klikni na šedý inline odkaz **"Install Sample Data"** v sekci
 ### 9. Nastavit SMTP a debug mode
 
 ```bash
-./scripts/configure-joomla-mail.sh    # mail přes Mailpit (:8025)
-./scripts/configure-joomla-debug.sh   # $debug=true + error_reporting=maximum
+make configure-mail      # mail přes sdílený Mailpit
+make configure-debug     # $debug=true + error_reporting=maximum
 ```
 
 Ověř, že mail pipeline funguje:
 
 ```bash
-./scripts/send-test-mail.sh
+make send-mail
 ```
 
-Zpráva se objeví v Mailpitu na http://localhost:8025.
+Zpráva se objeví v Mailpitu na http://mailpit.localhost.
 
 ### 10. Udělat baseline DB snapshot
 
 ```bash
-./scripts/db-snapshot.sh clean-joomla-vm
+make db-snapshot NAME=clean-joomla-vm
 ```
 
-Dump skončí v `./db-snapshots/clean-joomla-vm.sql`. Z toho stavu se kdykoli
-vrátíš přes `./scripts/db-restore.sh clean-joomla-vm` (bez nového VM install
+Dump skončí v `./db-snapshots/j5/clean-joomla-vm.sql`. Z toho stavu se kdykoli
+vrátíš přes `make db-restore NAME=clean-joomla-vm` (bez nového VM install
 workflow).
 
 ### 11. Nainstalovat modul Packeta
 
+Jen do instance s bind mounty modulu (`j5`):
+
 ```bash
-./scripts/install-module.sh
+make install-module
 ```
 
 Modul je teď v Joomle jako plugin (`folder=vmshipment, element=zasilkovna`).
@@ -207,62 +216,70 @@ Dev prostředí je připravené. Můžeš:
   okamžitě live ve většině zdrojů: kořen modulu (hlavně `zasilkovna.php`),
   `media/admin/com_virtuemart/views/zasilkovna/` (view templates) a
   `media/admin/com_virtuemart/models/zasilkovna_src/` (class library).
-  Reinstall (`./scripts/reinstall-module.sh`) je třeba při změně manifestu
+  Reinstall (`make reinstall-module`) je třeba při změně manifestu
   (`zasilkovna.xml`), `install.sql` nebo souborů, které install rozkopírovává
   do VM admin mimo bind-mountnuté cesty (`controllers/zasilkovna.php`,
   `models/zasilkovna*.php` mimo `zasilkovna_src/`, `models/rules/minvalue.php`,
   `fields/vmzasilkovna*.php`, `media/admin/*.ini` jazykové soubory).
-- Kdykoli vrátit DB do baseline přes `./scripts/db-restore.sh clean-joomla-vm`.
-- Plně resetovat prostředí přes `./scripts/reset-env.sh` (volitelně
-  `--with-image` pro rebuild od Dockerfile).
+- Kdykoli vrátit DB do baseline přes `make db-restore NAME=clean-joomla-vm`.
+- Plně resetovat instanci přes `make reset-env` (volitelně
+  `ARGS=--with-image` pro rebuild od Dockerfile).
 
-## Změna verzí
+## Přidání instance
 
-Default stack (Joomla 5 + PHP 8.3 + VM ze zipu v `install/`) odpovídá tomu, na čem bylo
-repo [otestované](#verze). Pokud chceš odlišnou kombinaci:
+1. Zkopíruj `compose.j6.yml` na `compose.<instance>.yml` a uprav v něm verze (`JOOMLA_TAG`,
+   `PHP_VERSION` — kombinace viz [`joomla` na Docker Hubu](https://hub.docker.com/_/joomla/tags)),
+   `container_name: vm_<instance>`, `JOOMLA_DB_NAME`, mount `./src/<instance>` a Traefik
+   labely (název routeru a `Host(\`<instance>.localhost\`)`).
+2. Chceš-li v instanci modul, převezmi bind mounty modulu z `compose.j5.yml`.
+3. `make certs` (cert pro novou adresu) a `make up J=<instance>`.
 
-- **Joomla / PHP** — uprav `JOOMLA_TAG` a `PHP_VERSION` v `.env`. Dostupné
-  kombinace tagů: viz [`joomla` na Docker Hubu](https://hub.docker.com/_/joomla/tags)
-  (např. `4-php8.1-apache`, `5-php8.2-apache`). Po změně `.env` spusť
-  `./scripts/reset-env.sh --with-image` (smaže image i runtime state)
-  a pak `./scripts/up.sh` (rebuild). PHP 8.4 a 8.5 zatím v oficiálních
-  `joomla:` tagách nejsou, vyžadovaly by vlastní stack (`php:8.4-apache` +
-  ruční Joomla install).
-- **VirtueMart** — stáhni novější ZIP z [virtuemart.net/download](https://virtuemart.net/download),
-  nahraď `install/com_virtuemart.*.zip` (v repu chceme jen jeden, aby
-  nebylo nejasné, který použít) a commitni. Workflow čisté instalace
-  zůstává stejný.
-- **MariaDB / Adminer / Mailpit** — verze v `docker-compose.yml`. Změna
-  vyžaduje `./scripts/up.sh` (re-create kontejnerů). Pozor na zpětnou
-  kompatibilitu DB dat (`./db/`) při downgrade MariaDB.
-- **DB credentials (`root` / `asdf`) zatím neměň.** Hodnoty jsou hardcoded
-  v `docker-compose.yml` (oba `MARIADB_ROOT_PASSWORD` i `JOOMLA_DB_PASSWORD`)
-  a v několika skriptech, které sahají do DB přes `mariadb -uroot -pasdf`
-  (`db-snapshot.sh`, `db-restore.sh`, `reinstall-module.sh`,
-  `configure-vm-after-install.sh`). Dokud skripty nebudou brát credentials
-  z `.env`, změna hesla v jednom místě rozbije zbytek pipeline.
-  V `localhost`-only devu je to bezpečné i s defaultním heslem.
+VirtueMart 4 — novější zip stáhni z [dev.virtuemart.net](https://dev.virtuemart.net),
+nahraď `install/com_virtuemart.4.*.zip` (v repu chceme jen jeden) a commitni. Ostatní soubory
+v `install/` (VirtueMart 5 RC, OPC apod.) git ignoruje.
+
+MariaDB — verze v `docker-compose.yml`. Pozor na zpětnou kompatibilitu DB dat (`./db/`)
+při downgrade.
+
+## Přechod ze single-verze stacku
+
+Checkout, který běžel před zavedením instancí, má Joomlu přímo v `src/` a databázi s hostem
+`dev_db`. `up.sh` ho pozná a skončí chybou; převod na instanci `j5` (data zůstanou):
+
+1. Před `git pull` zastav starý stack: `docker compose down`. Po pullu ještě
+   `docker compose down --remove-orphans` (smaže staré kontejnery Admineru a Mailpitu).
+2. Přesuň Joomlu a snapshoty: `mv src src-old && mkdir src && mv src-old src/j5`,
+   `mkdir -p db-snapshots/j5 && mv db-snapshots/*.sql db-snapshots/j5/`.
+3. V `src/j5/configuration.php` změň `$host` z `dev_db` na `vm_db`.
+4. V `.env` přidej `DEFAULT_J=j5` a smaž `JOOMLA_TAG`, `PHP_VERSION`, `WEB_PORT`, `ADMINER_PORT`.
+5. `make certs` a `make up`. Web je pak na https://j5.localhost, staré `certs/` a `mailpit/`
+   už nejsou potřeba.
 
 ## Skripty
 
 Všechny skripty jsou ve složce `scripts/` a lze je spouštět z libovolného adresáře —
-interně si přejdou do rootu projektu (`cd "$(dirname "$0")/.."`).
+interně si přejdou do rootu projektu. Instanci berou z proměnné `J` (`J=j6 ./scripts/…`),
+bez ní z `DEFAULT_J` v `.env`. Každý má i `make` cíl (`make help`), kterému se instance
+předává stejně (`make shell J=j6`).
 
 ### `scripts/up.sh`
 
-Build a start celého stacku (`docker compose up -d`). Pokud chybí `.env`, vytvoří ho
+Nahodí sdílené služby (projekt `devshared`), MariaDB a instanci. Pokud chybí `.env`, vytvoří ho
 zkopírováním z `.env.example` a vypíše upozornění, ať si zkontroluješ `ENV_UID/GID`.
-První build trvá pár minut, další startují z cache prakticky okamžitě.
+Bez certifikátu z `make certs` skončí chybou. První build trvá pár minut, další startují
+z cache prakticky okamžitě.
 
 ```bash
 ./scripts/up.sh
+J=j6 ./scripts/up.sh
 ```
 
 ### `scripts/down-all.sh`
 
-Zastaví a odstraní všechny kontejnery (`docker compose down`). Data v `./db`, `./src`,
-`./mailpit` jsou bind mounty na hostu, takže `down` je neodstraní — po dalším `up.sh`
-prostředí pokračuje tam, kde skončilo.
+Zastaví a odstraní kontejnery všech instancí a MariaDB. Data v `./db` a `./src` jsou bind
+mounty na hostu, takže `down` je neodstraní — po dalším `up.sh` prostředí pokračuje tam, kde
+skončilo. Sdílené služby (`devshared`) nechává běžet, používají je i jiné stacky.
+Jen jednu instanci zastaví `make down J=<instance>`.
 
 ```bash
 ./scripts/down-all.sh
@@ -270,45 +287,42 @@ prostředí pokračuje tam, kde skončilo.
 
 ### `scripts/reset-env.sh [--with-image]`
 
-**Resetujeme prostředí do stavu „úplně prvního spuštění"**. Užitečné při testování
-celého dev workflow od nuly nebo když se prostředí zaseklo v nějakém stavu.
+**Resetuje jednu instanci do stavu „úplně prvního spuštění"**. Užitečné při testování
+celého dev workflow od nuly nebo když se instance zasekla v nějakém stavu.
 
 ```bash
-./scripts/reset-env.sh                # smaže runtime state, image zachová
-./scripts/reset-env.sh --with-image   # + smaže i custom image (force rebuild)
+./scripts/reset-env.sh                    # výchozí instance, image zachová
+J=j6 ./scripts/reset-env.sh --with-image  # + smaže i image instance (force rebuild)
 ```
 
 Smaže (po potvrzení):
 
-- kontejnery (`docker compose down`)
-- obsah `./src/` (Joomla install)
-- obsah `./db/` (MariaDB data, **vč. VirtueMart sample dat a všech custom dat**)
-- obsah `./mailpit/` (zachycené test maily)
+- kontejner instance
+- obsah `./src/<instance>/` (Joomla install)
+- databázi instance (**vč. VirtueMart sample dat a všech custom dat**)
 - `./packeta.zip` (pokud existuje)
 
-Zachová: `.env`, `db-snapshots/` (tvoje baseline dumpy), `modules/packeta/`
+Zachová: ostatní instance, `.env`, `db-snapshots/` (tvoje baseline dumpy), `modules/packeta/`
 (zdrojový kód modulu).
 
 Po dokončení spusť `./scripts/up.sh` pro čistou instalaci od nuly.
 
-### `scripts/restart.sh [service]`
+### `scripts/restart.sh`
 
-Restart služeb stacku (`docker compose restart`). Užitečné po změnách v `php.ini` /
-`xdebug.ini` (oba jsou bind-mountnuté, takže stačí restart Apache uvnitř kontejneru,
-což `restart` zařídí). Pokud chceš restartovat jen jednu službu:
+Restart kontejneru instance. Užitečné po změnách v `php.ini` / `xdebug.ini` (oba jsou
+bind-mountnuté, takže stačí restart Apache uvnitř kontejneru, což `restart` zařídí).
 
 ```bash
-./scripts/restart.sh                  # restart všech
-./scripts/restart.sh joomla           # jen joomla
+./scripts/restart.sh
 ```
 
-> Po změně `docker-compose.yml` (např. odkomentování bind-mountu) `restart` **nestačí** —
+> Po změně `compose.*.yml` (např. nový bind-mount) `restart` **nestačí** —
 > kontejner se nerekreate-ne. Použij `./scripts/up.sh`, ten změny config detekuje
-> a kontejnery podle nich znovu vytvoří.
+> a kontejner podle nich znovu vytvoří.
 
 ### `scripts/build.sh [docker compose build args]`
 
-Rebuild image podle `Dockerfile`. Užitečné po změnách v `Dockerfile`, `apt` balíčcích,
+Rebuild image instance podle `Dockerfile`. Užitečné po změnách v `Dockerfile`, `apt` balíčcích,
 PECL extensions atd. Argumenty se propustí dál:
 
 ```bash
@@ -319,7 +333,7 @@ PECL extensions atd. Argumenty se propustí dál:
 
 ### `scripts/bash-www-data.sh` / `scripts/bash-root.sh`
 
-Interaktivní bash uvnitř `joomla` kontejneru. `bash-www-data` jako uživatel `www-data`
+Interaktivní bash uvnitř kontejneru instance (`vm_<instance>`). `bash-www-data` jako uživatel `www-data`
 (s UID/GID sjednoceným s hostem — soubory vytvořené v kontejneru budou na hostu mít
 správného vlastníka). `bash-root` jako root (na `apt-get`, `pecl install` apod.).
 
@@ -369,7 +383,7 @@ Zazipuje modul a nainstaluje ho do běžící Joomly přes Joomla CLI (`cli/joom
 extension:install`). Postup:
 
 1. Zavolá `pack-module.sh` → vytvoří `packeta.zip`
-2. Zkopíruje zip do kontejneru `joomla:/tmp/packeta.zip`
+2. Zkopíruje zip do kontejneru instance (`/tmp/packeta.zip`)
 3. Spustí Joomla CLI install (`extension:install --path /tmp/packeta.zip`)
 4. Smaže tmp soubor v kontejneru
 
@@ -381,7 +395,7 @@ Po úspěšné instalaci je plugin v `#__extensions` jako `folder=vmshipment,
 element=zasilkovna`. Defaultně `enabled=0` — povolit musíš v adminu:
 **Extensions → Plugins**, filter `vmshipment`, klik na status pluginu *Packeta*.
 
-> `docker-compose.yml` bind-mountuje plugin (`./modules/packeta` →
+> `compose.j5.yml` bind-mountuje plugin (`./modules/packeta` →
 > `/var/www/html/plugins/vmshipment/zasilkovna`) plus dva exkluzivní podadresáře
 > ve VM admin tree (`views/zasilkovna/` a `models/zasilkovna_src/`). Reinstall
 > je tedy potřeba jen při změně manifestu (`zasilkovna.xml`), `install.sql`,
@@ -439,8 +453,8 @@ skriptu.
 
 ### `scripts/configure-joomla-mail.sh`
 
-Nastaví Joomla mail config tak, aby odesílal přes Mailpit (kontejner `mailpit`,
-SMTP `:1025`). Patchuje `configuration.php` přes PHP one-shot v kontejneru —
+Nastaví Joomla mail config tak, aby odesílal přes sdílený Mailpit (kontejner `mailpit`
+v síti `dev_shared`, SMTP `:1025`). Patchuje `configuration.php` přes PHP one-shot v kontejneru —
 nikoli ruční editací. **Idempotentní**, bezpečné opakované volání.
 
 ```bash
@@ -458,7 +472,7 @@ Změní (pokud ještě nejsou):
 
 Po nastavení ověř end-to-end pipeline přes `./scripts/send-test-mail.sh` —
 script naloaduje Joomla framework, zavolá `Factory::getMailer()->Send()`
-a zachycená zpráva se objeví v Mailpitu na http://localhost:8025.
+a zachycená zpráva se objeví v Mailpitu na http://mailpit.localhost.
 (Joomla 5 v admin UI samostatné "Send Test Mail" tlačítko nemá, takže test
 provádíme z CLI.)
 
@@ -512,8 +526,8 @@ Co dělá:
 
 ### `scripts/db-snapshot.sh <name>`
 
-Vytvoří dump celé databáze `joomla` do `./db-snapshots/<name>.sql`. Dump obsahuje
-`CREATE DATABASE` + `USE joomla` (díky flagu `--databases`), `--single-transaction`,
+Vytvoří dump databáze instance do `./db-snapshots/<instance>/<name>.sql`. Dump obsahuje
+`CREATE DATABASE` + `USE` (díky flagu `--databases`), `--single-transaction`,
 `--routines --triggers --events`.
 
 ```bash
@@ -526,8 +540,8 @@ Před přepsáním existujícího snapshotu se ptá. Snapshoty jsou v `db-snapsh
 
 ### `scripts/db-restore.sh <name>`
 
-Obnoví databázi `joomla` ze snapshotu. Drop staré DB → import dumpu (dump sám
-zařídí `CREATE DATABASE` + `USE joomla`). Joomla kontejner se zastavovat nemusí,
+Obnoví databázi instance ze snapshotu v `./db-snapshots/<instance>/`. Drop staré DB → import
+dumpu (dump sám zařídí `CREATE DATABASE` + `USE`). Kontejner instance se zastavovat nemusí,
 connection se znovu naváže při dalším requestu.
 
 ```bash
@@ -538,20 +552,6 @@ connection se znovu naváže při dalším requestu.
 Před destruktivním krokem se ptá. Po restoru ti admin odhlásí — sessions jsou
 uložené v DB.
 
-## Reset VM tabulek pro re-install
-
-Pokud chceš VM zresetovat a importovat sample data znovu (např. po
-experimentech s vlastními daty), je ve *VM Configuration* potřeba zapnout
-volbu **Enable database Update tools**; pak se v *Tools & Migration* zobrazí
-*Reset all Virtuemart tables and do a fresh install with sample data*. Pro
-běžný clean install workflow ale stačí `db-restore.sh` s baseline
-snapshotem (krok 10 z [Rychlého startu](#rychlý-start)).
-
-## PhpStorm setup
-
-Tato sekce předpokládá PhpStorm 2024+ a Xdebug 3. Stack už má Xdebug i `PHP_IDE_CONFIG`
-hotové, takže v IDE stačí nastavit CLI interpreter, server pro web debug a path mappingy.
-
 ### 1. Otevřít projekt
 
 Kořen projektu otevři jako PhpStorm projekt:
@@ -560,8 +560,8 @@ Kořen projektu otevři jako PhpStorm projekt:
 /Users/<ty>/.../virtuemart-docker
 ```
 
-Modul Packeta je vidět v `modules/packeta/`. Joomla install v `src/` je generovaný
-(gitignored) a slouží jen jako runtime — kód neupravuj přímo v `src/`.
+Modul Packeta je vidět v `modules/packeta/`. Joomla instalace v `src/<instance>/` jsou
+generované (gitignored) a slouží jen jako runtime — kód neupravuj přímo v `src/`.
 
 ### 2. CLI interpreter přes Docker Compose
 
@@ -569,14 +569,16 @@ Modul Packeta je vidět v `modules/packeta/`. Joomla install v `src/` je generov
 **Docker Compose**:
 
 - Server: Docker
-- Configuration files: `./docker-compose.yml`
+- Configuration files: `./compose.j5.yml` (instance, ve které debuguješ)
 - Service: `joomla`
+- Environment variables: `COMPOSE_PROJECT_NAME=vm-j5` (skripty pouštějí instanci jako
+  projekt `vm-<instance>`; bez toho PhpStorm běžící kontejner nenajde)
 - Lifecycle: *Connect to existing container (`docker-compose exec`)*
 
 PhpStorm si detekuje PHP 8.3, Xdebug 3.5+, Composer. Tento interpreter pak používej
 pro **Settings → PHP → Composer** i pro Run/Debug konfigurace.
 
-> **macOS Apple Silicon — chyba parsování `docker-compose.yml`?** Pokud
+> **macOS Apple Silicon — chyba parsování compose souboru?** Pokud
 > dialog hlásí *"Cannot run program `/usr/local/bin/docker`"*, Docker
 > binary u tebe žije jinde (typicky `~/.docker/bin/docker`). Docker
 > Desktop ho na novějších macOS instalacích defaultně nesymlinkuje do
@@ -588,31 +590,31 @@ pro **Settings → PHP → Composer** i pro Run/Debug konfigurace.
 > ```
 >
 > Pak v PhpStormu zavři dialog (Cancel) a otevři znovu — Service dropdown
-> by se měl naplnit (`adminer`, `joomla`, `mailpit`, `mysql`).
+> by se měl naplnit (`joomla`).
 
 ### 3. Server pro web debug
 
 **Settings → PHP → Servers → `+`**:
 
-- Name: **`virtuemart.local`** — **musí** souhlasit s `PHP_IDE_CONFIG: "serverName=virtuemart.local"`
-  v `docker-compose.yml`, jinak Xdebug nepoužije správný mapping.
-- Host: `localhost`, Port: **`8090`**, případně hodnota `WEB_PORT` z `.env` (ne 443 —
-  Apache v kontejneru poslouchá na 443, ven se mapuje na `8090:443`), Debugger: Xdebug
+- Name: **`virtuemart.local`** (j5) / **`j6.local`** (j6) — **musí** souhlasit
+  s `PHP_IDE_CONFIG: "serverName=…"` v `compose.<instance>.yml`, jinak Xdebug nepoužije
+  správný mapping.
+- Host: `j5.localhost` / `j6.localhost`, Port: `443`, Debugger: Xdebug
 - Use path mappings: **✓**
 
 Path mappings:
 
 | Lokální cesta (host) | Server cesta (kontejner) |
 |---|---|
-| `<repo>/src` | `/var/www/html` |
-| `<repo>/modules/packeta` | `/var/www/html/plugins/vmshipment/zasilkovna` |
+| `<repo>/src/j5` (resp. `src/j6`) | `/var/www/html` |
+| `<repo>/modules/packeta` (jen j5) | `/var/www/html/plugins/vmshipment/zasilkovna` |
 
 První mapping pokrývá celý Joomla runtime (Joomla CLI, core, VM core). Druhý
 mapuje plugin file na cestu, ze které Joomla loaduje vmshipment pluginy
 během webových requestů — důležité pro breakpointy v `modules/packeta/zasilkovna.php`.
 
 > **Proč ne třetí mapping na `/var/www/packeta-dev`?** Bind mount té cesty
-> v `docker-compose.yml` existuje (pro `pack-module.sh` / composer / lint),
+> v `compose.j5.yml` existuje (pro `pack-module.sh` / composer / lint),
 > ale **nedebuguje se přes ni** — žádný PHP runtime v kontejneru tu cestu
 > aktivně neexekučuje. Navíc PhpStorm Server config **neumožňuje stejnou
 > lokální cestu mapovat dvakrát** (`modules/packeta` je už mappovaný pro
@@ -648,11 +650,12 @@ Script nastavuje `XDEBUG_TRIGGER=1` env, takže Xdebug se připojí na PhpStorm 
 ### 5. Joomla / VirtueMart sources jako "external library"
 
 `src/` je gitignored runtime, ale často potřebuješ skočit do Joomla / VirtueMart kódu
-přes Ctrl+klik. Označ `src/` jako external library / source root:
+přes Ctrl+klik. Označ `src/<instance>/` (typicky `src/j5/`) jako external library / source root
+— jen jednu instanci, jinak PhpStorm najde každou třídu Joomly dvakrát:
 
-**Pravý klik na `src/` → Mark Directory as → Library Root** (nebo Sources Root).
+**Pravý klik na `src/j5/` → Mark Directory as → Library Root** (nebo Sources Root).
 
-Nebo přidej přes **Settings → Directories → Add Content Root** → `src/`, a označ
+Nebo přidej přes **Settings → Directories → Add Content Root** → `src/j5/`, a označ
 příslušné podadresáře (`administrator/`, `libraries/`, …) jako Sources.
 
 Volba: pokud nechceš mít `src/` v indexu (zpomaluje fulltext search), použij Library Root.

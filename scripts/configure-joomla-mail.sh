@@ -7,16 +7,12 @@
 # Idempotentní — bezpečně opakovatelné.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-
-if ! docker compose ps --services --status running | grep -qx joomla; then
-  echo "Joomla kontejner neběží — spusť napřed ./scripts/up.sh"
-  exit 1
-fi
+source "$(dirname "$0")/lib.sh"
+require_running "$CONTAINER"
 
 echo "Patchuji /var/www/html/configuration.php (mail config)..."
 
-docker compose exec -T -u www-data joomla php <<'PHP'
+docker exec -i -u www-data "$CONTAINER" php <<'PHP'
 <?php
 $path = '/var/www/html/configuration.php';
 $src = file_get_contents($path);
@@ -71,12 +67,12 @@ PHP
 
 cat <<EOF
 
-Mail teď chodí přes Mailpit: http://localhost:8025
+Mail teď chodí přes Mailpit: http://mailpit.localhost
 Doporučení: zkontroluj end-to-end přes
   ./scripts/send-test-mail.sh
 a uvidíš zprávu v Mailpitu.
 Pokud chceš mít tento stav v baseline DB dumpu, udělej nový snapshot:
-  ./scripts/db-snapshot.sh clean-joomla-vm-mail
+  J=$J ./scripts/db-snapshot.sh clean-joomla-vm-mail
 (Pozn.: mail config sám o sobě je v configuration.php na souborovém systému, ne v DB —
 ale když se přepneš mezi snapshoty, configuration.php zůstane, takže to nevadí.)
 EOF
