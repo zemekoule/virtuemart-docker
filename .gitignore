@@ -11,11 +11,8 @@
 /screens/
 /private-notes.md
 
-# Soukromá overlay vrstva (.private/ = vlastní privátní git repo) + symlinky do ní
-/.private/
+# Osobní vrstva: CLAUDE.md je symlink do Obsidian vaultu
 /CLAUDE.md
-/.notes
-/.claude/commands
 /.claude/settings.local.json
 
 # Instalační balíčky: v repu jen zip VirtueMartu, ostatní (OPC apod.) jsou lokální

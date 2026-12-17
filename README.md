@@ -126,8 +126,8 @@ Co teď běží:
 > **DB credentials `root` / `asdf` zatím neměň.** Hodnoty jsou hardcoded
 > v `docker-compose.yml` i v několika skriptech (`db-snapshot.sh`,
 > `db-restore.sh`, `reinstall-module.sh`, `configure-vm-after-install.sh`).
-> Refactor "credentials z `.env`" je v `.notes/FOLLOWUPS.md` #3 —
-> dokud nebude hotový, změna v jednom místě rozbije ostatní.
+> Dokud skripty nebudou brát credentials z `.env`, změna v jednom místě
+> rozbije ostatní.
 
 ### 6. Nainstalovat VirtueMart
 
@@ -227,7 +227,7 @@ repo [otestované](#verze). Pokud chceš odlišnou kombinaci:
   `./scripts/reset-env.sh --with-image` (smaže image i runtime state)
   a pak `./scripts/up.sh` (rebuild). PHP 8.4 a 8.5 zatím v oficiálních
   `joomla:` tagách nejsou, vyžadovaly by vlastní stack (`php:8.4-apache` +
-  ruční Joomla install) — viz `PLAN_docker_environment.md` 3. kolo.
+  ruční Joomla install).
 - **VirtueMart** — stáhni novější ZIP z [virtuemart.net/download](https://virtuemart.net/download),
   nahraď `install/com_virtuemart.*.zip` (v repu chceme jen jeden, aby
   nebylo nejasné, který použít) a commitni. Workflow čisté instalace
@@ -239,10 +239,9 @@ repo [otestované](#verze). Pokud chceš odlišnou kombinaci:
   v `docker-compose.yml` (oba `MARIADB_ROOT_PASSWORD` i `JOOMLA_DB_PASSWORD`)
   a v několika skriptech, které sahají do DB přes `mariadb -uroot -pasdf`
   (`db-snapshot.sh`, `db-restore.sh`, `reinstall-module.sh`,
-  `configure-vm-after-install.sh`). Refactor pull-from-`.env` čeká
-  v `.notes/FOLLOWUPS.md` #3 — dokud není hotový, změna hesla v jednom
-  místě rozbije zbytek pipeline. V `localhost`-only devu je to bezpečné
-  i s defaultním heslem.
+  `configure-vm-after-install.sh`). Dokud skripty nebudou brát credentials
+  z `.env`, změna hesla v jednom místě rozbije zbytek pipeline.
+  V `localhost`-only devu je to bezpečné i s defaultním heslem.
 
 ## Skripty
 
