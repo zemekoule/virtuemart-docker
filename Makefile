@@ -42,7 +42,7 @@ php: ## PHP CLI v kontejneru; ARGS="cli/joomla.php extension:list"
 xdebug: ## PHP CLI s Xdebug triggerem; ARGS="cli/joomla.php …"
 	./scripts/xdebug-php-www-data.sh $(ARGS)
 
-mysql: ## MariaDB shell (heslo asdf hardcoded i ve skriptech — viz FOLLOWUPS #3)
+mysql: ## MariaDB shell (heslo asdf je hardcoded i ve skriptech)
 	docker compose exec mysql mariadb -u root -pasdf joomla
 
 logs: ## Sleduje logy kontejneru joomla
