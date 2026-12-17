@@ -17,3 +17,7 @@
 /.notes
 /.claude/commands
 /.claude/settings.local.json
+
+# Instalační balíčky: v repu jen zip VirtueMartu, ostatní (OPC apod.) jsou lokální
+/install/*
+!/install/com_virtuemart.*.zip

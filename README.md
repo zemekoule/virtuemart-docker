@@ -21,7 +21,7 @@ To, na čem je projekt **postavený a otestovaný** (default stack):
 |---|---|---|
 | Joomla | 5 (latest minor z tagu `joomla:5-php8.3-apache`) | `.env` (`JOOMLA_TAG`) |
 | PHP | 8.3 | `.env` (`PHP_VERSION`) |
-| VirtueMart | 4.6.4.11226 (z `install/com_virtuemart.4.6.4.11226_package_or_extract.zip`) | manuální upload — viz [Rychlý start](#rychlý-start) krok 6 |
+| VirtueMart | podle zipu `install/com_virtuemart.*.zip` (verze je v názvu souboru) | manuální upload — viz [Rychlý start](#rychlý-start) krok 6 |
 | MariaDB | 12 | `docker-compose.yml` |
 | Xdebug | 3.5.x (latest z PECL při buildu) | `Dockerfile` |
 | Apache | 2.4.x (z `joomla:5-php8.3-apache` base image) | base image |
@@ -140,7 +140,7 @@ Co teď běží:
 > proto má vlastní [`install-module.sh`](#scriptsinstall-modulesh).
 
 V adminu klikni: **Sidebar System → System Dashboard → sekce Install → Extensions → tab Upload Package File**.
-Do dropzóny přetáhni `install/com_virtuemart.4.6.4.11226_package_or_extract.zip`.
+Do dropzóny přetáhni `install/com_virtuemart.*.zip`.
 
 > **Nezavírej zatím** VM AIO welcome screen a **neklikej** na "Install Sample Data" —
 > nejdřív další krok.
@@ -218,7 +218,7 @@ Dev prostředí je připravené. Můžeš:
 
 ## Změna verzí
 
-Default stack (Joomla 5 + PHP 8.3 + VM 4.6.4) odpovídá tomu, na čem bylo
+Default stack (Joomla 5 + PHP 8.3 + VM ze zipu v `install/`) odpovídá tomu, na čem bylo
 repo [otestované](#verze). Pokud chceš odlišnou kombinaci:
 
 - **Joomla / PHP** — uprav `JOOMLA_TAG` a `PHP_VERSION` v `.env`. Dostupné
